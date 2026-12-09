@@ -1,0 +1,4 @@
+<resources>
+    <item type="mipmap" name="ic_launcher">@drawable/network_icon</item>
+    <color name="launcher_background">#005352</color>
+</resources>
