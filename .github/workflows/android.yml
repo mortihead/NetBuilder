@@ -1,0 +1,35 @@
+name: Сборка Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Собрать отладочную и релизную версии
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+
+      - name: Сохранить отладочный APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: setevik-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
