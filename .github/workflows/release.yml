@@ -1,0 +1,59 @@
+name: Выпуск APK
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Проверить версию и собрать APK
+        run: |
+          component='(0|[1-9][0-9]{0,2})'
+          [[ "$GITHUB_REF_NAME" =~ ^v${component}\.${component}(\.${component})?$ ]]
+          ./gradlew --no-daemon :app:assembleRelease -PreleaseVersion="${GITHUB_REF_NAME#v}"
+
+      - name: Подписать и проверить APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/setevik.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-pass env:PASSWORD --out setevik.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose setevik.apk
+
+      - name: Опубликовать релиз с APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [[ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]; then
+            promote=true
+          else
+            promote=false
+          fi
+          sed "s/@TAG@/$tag/g" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" setevik.apk --verify-tag --latest="$promote" \
+            --title "Сетевик ${tag#v} для Android" --notes-file "$RUNNER_TEMP/notes.md"

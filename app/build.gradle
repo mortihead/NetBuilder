@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application' version '8.11.1'
 }
 
+def releaseVersion = providers.gradleProperty('releaseVersion').getOrElse('0.1.1')
+def parts = releaseVersion.tokenize('.').collect { it.toInteger() }
+
 android {
     namespace 'ru.setevik.game'
     compileSdk 36
@@ -9,7 +12,7 @@ android {
         applicationId 'ru.setevik.game'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1'
+        versionCode parts[0] * 1000000 + parts[1] * 1000 + (parts.size() > 2 ? parts[2] : 0)
+        versionName releaseVersion
     }
 }
