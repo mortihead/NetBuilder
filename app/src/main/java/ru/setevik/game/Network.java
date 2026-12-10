@@ -49,10 +49,14 @@ final class Network {
     private void shuffleBeginnerCables(Random random) {
         ArrayList<Integer> cables = new ArrayList<>();
         for (int i = 0; i < size; i++) {
-            if (canRotate(i)) cables.add(i);
+            if (isServerExit(i, ports)) {
+                ports[i] = rotate(ports[i], true);
+            } else if (canRotate(i)) {
+                cables.add(i);
+            }
         }
         Collections.shuffle(cables, random);
-        int count = Math.min(cables.size(), 3 + random.nextInt(3));
+        int count = Math.min(cables.size(), 1 + random.nextInt(3));
         for (int i = 0; i < count; i++) {
             int cell = cables.get(i);
             ports[cell] = rotate(ports[cell], random.nextBoolean());
@@ -71,11 +75,21 @@ final class Network {
     private int[] growTree(Random random, int target) {
         int[] solved = new int[size];
         int[] candidates = new int[size * 4];
-        for (int d = 0; d < 4; d++) connect(solved, server, d);
+        if (difficulty == Difficulty.LAMER) {
+            // Два прямых кабеля у сервера отключают всю сеть при повороте на 90 градусов.
+            int axis = random.nextInt(2);
+            for (int d = axis; d < 4; d += 2) {
+                connect(solved, server, d);
+                connect(solved, neighbor(server, d), d);
+            }
+        } else {
+            for (int d = 0; d < 4; d++) connect(solved, server, d);
+        }
         for (int occupied = 5; occupied < target; occupied++) {
             int count = 0;
             for (int i = 0; i < size; i++) {
                 if (solved[i] == 0 || Integer.bitCount(solved[i]) >= 3) continue;
+                if (difficulty == Difficulty.LAMER && (i == server || isServerExit(i, solved))) continue;
                 for (int d = 0; d < 4; d++) {
                     int next = neighbor(i, d);
                     if (next >= 0 && solved[next] == 0) candidates[count++] = i * 4 + d;
@@ -86,6 +100,13 @@ final class Network {
             connect(solved, edge / 4, edge % 4);
         }
         return solved;
+    }
+
+    private boolean isServerExit(int cell, int[] layout) {
+        for (int d = 0; d < 4; d++) {
+            if ((layout[server] & (1 << d)) != 0 && neighbor(server, d) == cell) return true;
+        }
+        return false;
     }
 
     private void connect(int[] layout, int cell, int direction) {
